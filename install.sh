@@ -5,8 +5,8 @@
 #   ./install.sh --except wrapped    install all but these
 #   ./install.sh --uninstall         remove the links this script made
 #   ./install.sh --force             replace links that point somewhere else
-# Also installs what the chosen extensions need: playwright-core and its headless
-# browser for ui-screenshot, @aliou/pi-processes for bash-background (needs npm and pi).
+# Also installs pi if missing, and what the chosen extensions need: playwright-core and its headless
+# browser for ui-screenshot, @aliou/pi-processes for bash-background (needs npm).
 # Update with `git pull`: the links point into this clone. Run /reload in pi afterwards.
 set -euo pipefail
 
@@ -15,6 +15,7 @@ DEST="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions"
 # Pinned by the private repo's pi/install.sh; export.sh fills these in.
 PLAYWRIGHT_VERSION="1.64.0"
 PROCESSES_VERSION="0.14.0"
+PI_VERSION="1.10.0"
 only="" except="" selected=" " uninstall=0 force=0
 
 while [ $# -gt 0 ]; do
@@ -57,6 +58,19 @@ warn() { echo "WARNING: $*" >&2; }
 wants() { [[ "$selected" == *" $1 "* ]]; }
 NPM_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/npm"
 
+PI=pi
+if ! command -v pi >/dev/null 2>&1; then
+  if command -v npm >/dev/null 2>&1; then
+    echo "pi not found; installing @earendil-works/pi-coding-agent@$PI_VERSION globally"
+    npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@$PI_VERSION" \
+      || warn "pi install failed (a global npm prefix you can't write to? try sudo, or a user prefix). Retry: npm install -g @earendil-works/pi-coding-agent"
+    # A fresh global bin dir may not be on PATH yet.
+    [ -x "$(npm prefix -g)/bin/pi" ] && PI="$(npm prefix -g)/bin/pi"
+  else
+    warn "pi and npm not found. Install Node 22+ (https://nodejs.org), then re-run ./install.sh"
+  fi
+fi
+
 if wants ui-screenshot; then
   if command -v npm >/dev/null 2>&1; then
     mkdir -p "$NPM_DIR"
@@ -70,12 +84,13 @@ if wants ui-screenshot; then
 fi
 
 if wants bash-background; then
-  if command -v pi >/dev/null 2>&1; then
-    pi install "npm:@aliou/pi-processes@$PROCESSES_VERSION" \
+  if command -v "$PI" >/dev/null 2>&1; then
+    "$PI" install "npm:@aliou/pi-processes@$PROCESSES_VERSION" \
       || warn "pi-processes install failed; bash-background stays in the foreground. Retry: pi install npm:@aliou/pi-processes"
   else
-    warn "pi not found; run: pi install npm:@aliou/pi-processes (bash-background needs it)"
+    warn "pi isn't available; run: pi install npm:@aliou/pi-processes (bash-background needs it)"
   fi
 fi
 
 echo; echo "Done. Run /reload in pi (or restart it)."
+command -v pi >/dev/null 2>&1 || { [ "$PI" = pi ] || echo "pi was installed to $PI; add $(dirname "$PI") to your PATH to run it."; }
