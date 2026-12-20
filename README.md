@@ -12,7 +12,7 @@ cd ~/pi-extensions
 ./install.sh --except wrapped     # or skip some
 ```
 
-Then run `/reload` in pi. Update with `git pull`: the links point into your clone. `./install.sh --uninstall` removes them. The script never overwrites a directory or a link it didn't make (`--force` replaces a link).
+Then run `/reload` in pi. The installer also sets up what the chosen extensions need: Playwright and its headless browser for `ui-screenshot`, and `@aliou/pi-processes` for `bash-background` (needs `npm` and `pi` on PATH). Update with `git pull`: the links point into your clone. `./install.sh --uninstall` removes them. The script never overwrites a directory or a link it didn't make (`--force` replaces a link).
 
 MIT licensed. Needs Node 22+ and pi. Extensions that call `gh` need the GitHub CLI.
 

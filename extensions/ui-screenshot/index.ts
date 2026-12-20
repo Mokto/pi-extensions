@@ -412,7 +412,7 @@ async function launchBrowser() {
 		));
 	} catch {
 		throw new Error(
-			`playwright-core isn't installed in ${PI_NPM_DIR}. The team pi sync installs it; run it again (bash pi/install.sh in the extensions repo).`,
+			`playwright-core isn't installed in ${PI_NPM_DIR}. Run the extensions repo's install.sh again to install it.`,
 		);
 	}
 	try {
@@ -421,7 +421,7 @@ async function launchBrowser() {
 		const reason =
 			err instanceof Error ? err.message.split("\n")[0] : String(err);
 		throw new Error(
-			`Playwright's headless browser didn't start (${reason}). The team pi sync downloads it; run it again (bash pi/install.sh in the extensions repo).`,
+			`Playwright's headless browser didn't start (${reason}). Run the extensions repo's install.sh again to download it.`,
 		);
 	}
 }
