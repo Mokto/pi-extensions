@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# `op` shim the op-cache extension puts first on PATH. Read-only calls are cached
+# for 30 min, encrypted with PI_OP_CACHE_KEY, which lives only in pi's env.
+set -euo pipefail
+
+real=""
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+	[[ $d == */op-cache/bin ]] && continue
+	[[ -x $d/op ]] && { real=$d/op; break; }
+done
+[[ -n $real ]] || { echo "op-cache: no real op on PATH" >&2; exit 127; }
+
+dir=${PI_OP_CACHE_DIR:-}
+[[ -n $dir && -d $dir && -n ${PI_OP_CACHE_KEY:-} ]] || exec "$real" "$@"
+
+case "${1:-} ${2:-}" in
+	"read "* | "item get" | "item list" | "vault get" | "vault list" | "whoami "*) cacheable=1 ;;
+	*) cacheable=0 ;;
+esac
+for a in "$@"; do [[ $a == -o || $a == --out-file* ]] && cacheable=0; done
+
+# Anything else may write to the vault, so cached reads could go stale.
+((cacheable)) || rm -f "$dir"/*
+
+# `run` spawns arbitrary children and `signin` is interactive; neither fits the broker.
+case "${1:-}" in run | signin) exec "$real" "$@" ;; esac
+
+run=("$real")
+if [[ -n ${PI_OP_NODE:-} && -n ${PI_OP_BROKER_SOCK:-} ]]; then
+	run=("$PI_OP_NODE" "$(dirname "$0")/../client.mjs" "$real")
+fi
+((cacheable)) || exec "${run[@]}" "$@"
+
+f=$dir/$(printf '%s\0' "${OP_ACCOUNT:-}" "$@" | shasum -a 256 | cut -c1-64)
+crypt=(openssl enc -aes-256-cbc -pbkdf2 -pass env:PI_OP_CACHE_KEY)
+
+if [[ -z ${OP_CACHE_FORCE:-} && -f $f && -n $(find "$f" -mmin -30) ]] && "${crypt[@]}" -d -in "$f"; then
+	echo "op-cache: served from cache (<30 min old); prefix OP_CACHE_FORCE=1 to refresh" >&2
+	exit 0
+fi
+
+out=$("${run[@]}" "$@" && printf x) || exit $?
+printf %s "${out%x}"
+printf %s "${out%x}" | "${crypt[@]}" -out "$f"
